@@ -272,47 +272,31 @@ def build_marks_map(marks):
 
 def main():
     state = None
-    hello_processed = False
-    next_auto_seq = 1000000
-    used_msg_seq = set()
 
     try:
         for line in sys.stdin:
+            line = line.strip()
+            if not line:
+                continue
             try:
-                line = line.strip()
-                if not line:
-                    emit_reply(next_auto_seq, [])
-                    next_auto_seq += 1
-                    continue
-                try:
-                    msg = json.loads(line)
-                except json.JSONDecodeError:
-                    emit_reply(next_auto_seq, [])
-                    next_auto_seq += 1
-                    continue
+                msg = json.loads(line)
+            except json.JSONDecodeError:
+                continue
 
-                msg_type = msg.get("type")
-                msg_seq = safe_int(msg.get("seq"))
-                if msg_seq > 0 and msg_seq not in used_msg_seq:
-                    seq = msg_seq
-                    used_msg_seq.add(seq)
-                else:
-                    seq = next_auto_seq
-                    next_auto_seq += 1
+            msg_type = msg.get("type")
+            if msg_type == "hello":
+                caps = msg.get("caps", {})
+                fees = msg.get("fees", {})
+                capital = msg.get("capital", {})
+                state = State(caps, fees, safe_int(capital.get("lamports", 10_000_000_000)))
+                continue
+            if msg_type == "done":
+                break
+            if msg_type != "batch" or state is None:
+                continue
 
-                if msg_type == "hello":
-                    caps = msg.get("caps", {})
-                    fees = msg.get("fees", {})
-                    capital = msg.get("capital", {})
-                    state = State(caps, fees, safe_int(capital.get("lamports", 10_000_000_000)))
-                    hello_processed = True
-                    continue
-                if msg_type == "done":
-                    break
-                if msg_type != "batch" or state is None:
-                    emit_reply(seq, [])
-                    continue
-
+            seq = msg.get("seq")
+            try:
                 slot = safe_int(msg.get("slot", 0))
                 events = msg.get("events", [])
                 if not isinstance(events, list):
@@ -459,11 +443,9 @@ def main():
                     })
                     state.pending[cid] = {"side": "sell", "mint": mint}
 
-                emit_reply(seq, orders)
-
             except Exception:
-                emit_reply(last_seq if seq == 0 else seq, [])
-                continue
+                orders = []
+            emit_reply(seq, orders)
 
     except BrokenPipeError:
         pass
