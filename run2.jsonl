@@ -1,0 +1,2 @@
+{"type": "reply", "seq": 1, "orders": []}
+{"type": "reply", "seq": 2, "orders": [{"side": "sell", "client_id": "pump-000001", "mint": "MINT11111111111111111111111111111111111", "token_amount": "11764705", "max_slippage_bps": 1500}]}
