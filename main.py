@@ -12,15 +12,15 @@ MAX_OPEN_POSITIONS = 5
 MAX_ORDERS_PER_BATCH = 16
 MAX_ORDER_BPS = 50
 SCOUT_MIN_RESERVE = 4 * 1_000_000_000
-CORE_MIN_RESERVE = 30 * 1_000_000_000
+CORE_MIN_RESERVE = 25 * 1_000_000_000
 MAX_AGE_SLOTS = 2000
 MIN_DISTINCT_BUYERS = 3
 MAX_BUYER_SHARE_BPS = 4000
 FEE_SANITY_BPS = 500
 TAKE_PROFIT_BPS = 2200
 STOP_LOSS_BPS = -1000
-TRAILING_ARM_BPS = 1400
-TRAILING_TRAIL_BPS = 800
+TRAILING_ARM_BPS = 1300
+TRAILING_TRAIL_BPS = 750
 STALE_SLOTS = 60
 MAX_HOLD_SLOTS = 120
 DRAWDOWN_SOFT_BPS = 1000
@@ -32,6 +32,7 @@ ENTRY_SLIPPAGE_BPS = 700
 EXIT_SLIPPAGE_BPS = 1500
 HISTORY_MAX_TRADES = 400
 PRUNE_AGE_SLOTS = 50000
+REENTRY_COOLDOWN_SLOTS = 40
 
 class State:
     def __init__(self, caps, fees, capital):
@@ -44,6 +45,7 @@ class State:
         self.failed_counts = {}
         self.market_history = defaultdict(lambda: deque(maxlen=HISTORY_MAX_TRADES))
         self.market_last_seen = {}
+        self.reentry_cooldown = {}
         self.qualified_mints = set()
         self.peak_equity = capital
         self.soft_brake = False
@@ -129,10 +131,14 @@ class State:
             return None
         if event.get("quote_mint") != SOL_QUOTE_MINT:
             return None
+        current_slot = event.get("slot", 0)
+        if mint in self.reentry_cooldown:
+            if current_slot - self.reentry_cooldown[mint] < REENTRY_COOLDOWN_SLOTS:
+                return None
         real_quote = event.get("real_quote_reserves", 0)
         if real_quote < SCOUT_MIN_RESERVE:
             return None
-        age = event.get("slot", 0) - event.get("created_slot", event.get("slot", 0))
+        age = current_slot - event.get("created_slot", current_slot)
         if age > MAX_AGE_SLOTS:
             return None
         proto_bps = event.get("fee_basis_points", self.fees.get("protocol_bps_fallback", 95))
@@ -288,6 +294,7 @@ def main():
                             realized = quote_lamports - pos["cost_lamports"] - tx_fee
                             if realized >= MIN_ROUND_TRIP:
                                 state.qualified_mints.add(mint)
+                        state.reentry_cooldown[mint] = fill_slot
                         state.failed_counts.pop(mint, 0)
                 else:
                     fail_count = state.failed_counts.get(mint, 0) + 1

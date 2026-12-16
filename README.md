@@ -8,9 +8,9 @@ A deterministic paper-trading client for `pumpfun-replay/v2`.
 
 ## Strategy
 
-The bot targets the less-saturated selective/reserve-strength lane rather than chasing momentum. Native-SOL markets are screened for acceptable real reserve, age, at least three recent distinct buyers, and no dominant buyer above 40% of recent buy volume. Mayhem and cashback markets are excluded.
+The bot targets the less-saturated selective/reserve-strength lane rather than chasing momentum. Native-SOL markets are screened for acceptable real reserve (core floor 25 SOL, scout 4 SOL), age, at least three recent distinct buyers, and no dominant buyer above 40% of recent buy volume. Mayhem and cashback markets are excluded. A 40-slot re-entry cooldown applies after each sell.
 
-Positions use 0.012 SOL scout entries and 0.375 SOL core entries when the 50 bps reserve-order cap permits them. Mechanical exits cover +22% take profit, -10% stop loss, a +14% trailing arm with an 8% trail, 60-slot staleness, and a 120-slot maximum hold. Peak-equity drawdown brakes engage softly at 10% and hard at 18%; hard risk suppresses entries and forces eligible exits. Failed orders retry deterministically, and the scarce five-per-day Force_Last quota is reserved for forced liquidation.
+Positions use 0.012 SOL scout entries and 0.375 SOL core entries when the 50 bps reserve-order cap permits them. Mechanical exits cover +22% take profit, -10% stop loss, a +13% trailing arm with a 7.5% trail, 60-slot staleness, and a 120-slot maximum hold. Peak-equity drawdown brakes engage softly at 10% and hard at 18%; hard risk suppresses entries and forces eligible exits. Failed orders retry deterministically, and the scarce five-per-day Force_Last quota is reserved for forced liquidation.
 
 All strategy decisions use integer arithmetic. The implementation has no randomness, wall-clock dependence, network access, or third-party dependencies, so identical replay input produces byte-identical action logs.
 
