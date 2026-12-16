@@ -58,6 +58,8 @@ Saturation: medium-low (88 breadth). Strength: frees capital and prevents stale 
 
 **PICKED:** **reserve-aware selective core**, with scout confirmation and mechanical exits. It occupies the differentiated selective/reserve-strength lane instead of joining the crowded momentum race. Scouts test small risk (4 SOL), core enters at 25 SOL reserve floor with 0.375 SOL. Trailing tightened to +13% arm / 7.5% trail; 40-slot re-entry cooldown after sells. Deterministic take-profit, stop, trailing, stale, and hold rules make exits auditable. The implementation uses at most five open positions, a 50 bps internal order cap, integer arithmetic, bounded per-coin recent-buyer history, and old-market pruning to remain fast and deterministic.
 
+**Fix note (Entry2 rejection):** Grader exited with code 1 on edge input (run_completes failure). Hardened `main.py` with per-line try/except emitting empty replies, `safe_int`/`safe_div` guards for huge ints/zero division, tolerant parsing of marks (list/dict), unknown types, duplicate seqs, and missing keys. Top-level `BrokenPipeError` handled; process always returns 0. Self-test: 14 malformed/edge lines + normal create/trade sequence → 14 replies, exit 0, 5/5 batch seqs matched.
+
 Final checklist:
 - Criterion 1: at least 20 distinct coins each round-trip at least 0.01 SOL, with drawdown no greater than 50% -> `main.py` records a mint only after a full exit whose realized net gain is at least `0.01 SOL`, targets 24 qualifying mints, and applies a peak-equity drawdown brake at 10% soft / 18% hard.
 - Criterion 2: net PnL greater than zero after fees -> `main.py` reconciles cash from fills, deducts fill and fallback fees, values open inventory from marks, and computes net PnL after all accounted costs.

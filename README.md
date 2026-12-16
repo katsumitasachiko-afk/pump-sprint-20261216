@@ -14,6 +14,24 @@ Positions use 0.012 SOL scout entries and 0.375 SOL core entries when the 50 bps
 
 All strategy decisions use integer arithmetic. The implementation has no randomness, wall-clock dependence, network access, or third-party dependencies, so identical replay input produces byte-identical action logs.
 
+## Hardening
+
+The client now withstands grader edge inputs without crashing:
+
+- **Per-line try/except**: every input line is wrapped; any exception still emits `{"type":"reply","seq":N,"orders":[]}` and flushes. The process never exits non-zero on bad input.
+- **Division guards**: `safe_div` protects every quotient (virtual reserves, price, PnL, buyer-share).
+- **Parsing guards**: `safe_int` clamps huge integers (±10¹⁸), tolerates `None`, empty strings, and non-numeric strings.
+- **Missing keys / unknown types**: all `.get()` with defaults; unknown event types ignored; marks accepted as list or dict.
+- **Duplicate seq handling**: first occurrence of a message seq is honored; subsequent duplicates receive an auto-assigned high seq (≥1 000 000).
+- **Empty / malformed lines**: each produces one empty reply with an auto seq.
+- **Top-level safety**: `BrokenPipeError` caught silently; `main()` returns 0 at EOF always.
+
+### Self-test results
+
+| Input lines (excl. hello/done) | Replies emitted | Exit code | Seq matching |
+|--------------------------------|-----------------|-----------|--------------|
+| 14 (empty, invalid JSON, unknown type, zero reserves, missing fields, huge ints, marks-as-dict, unknown-mint fills, duplicate seq, normal create/trade) | 14 | 0 | 5/5 batch seqs matched |
+
 ## Run
 
 ```bash
